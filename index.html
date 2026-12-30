@@ -278,20 +278,43 @@ document.getElementById('celeClose').addEventListener('click',function(){documen
 document.getElementById('cele').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')});
 var STAR='M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.8 5.6 21.4 7 14.3 1.7 9.3l7.2-.9z';
 function starSvg(id,pct){return '<svg viewBox="0 0 24 24"><defs><linearGradient id="'+id+'" x1="1" y1="0" x2="0" y2="0"><stop offset="'+pct+'%" stop-color="#f5b301"/><stop offset="'+pct+'%" stop-color="#ececec"/></linearGradient></defs><path d="'+STAR+'" fill="url(#'+id+')" stroke="#e0a100" stroke-width="1" stroke-linejoin="round"/></svg>'}
+/* كل نجمة 7 أيام كاملة: من السبت إلى الجمعة، ولو امتدت بين شهرين */
+function iso(t){var m=t.getMonth()+1,d=t.getDate();return t.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(d<10?'0':'')+d}
+function weekOf(date){var y=+date.slice(0,4),m=+date.slice(5,7)-1,d=+date.slice(8,10),back=(new Date(y,m,d).getDay()+1)%7,r=[];
+  for(var i=0;i<7;i++)r.push(iso(new Date(y,m,d-back+i)));return r}
+function weeks(ym){var y=+ym.slice(0,4),m=+ym.slice(5,7),r=[],dim=new Date(y,m,0).getDate();
+  for(var i=1;i<=dim;i++)if(new Date(y,m-1,i).getDay()===5)r.push(weekOf(iso(new Date(y,m-1,i))));return r}
+function avg(w){var s=0;w.forEach(function(d){s+=Math.min(100,dayScore(d))});return Math.round(s/7*10)/10}
+var wkState={},pendingWk=null;
+function weekCheck(d){
+  var w=weekOf(d),all=w.every(allAnswered),k=cur+'|'+w[0],prev=wkState[k];
+  wkState[k]=all;
+  if(prev===false&&all){pendingWk=avg(w);flushWeek()}
+}
+function flushWeek(){
+  if(pendingWk===null||document.getElementById('cele').classList.contains('show'))return;
+  var p=pendingWk;pendingWk=null;
+  var f=people[cur].g==='f',full=p>=99.95;
+  showMsg('ما شاء الله '+(f?'يا ملكة👑':'يا بطل⭐'),(full?'امتلأت نجمتك وأضاءت ✨':'اكتمل أسبوعك، ونجمتك امتلأت بنسبة '+p+'%')+'<br>'+(f?'ثابري':'ثابر')+' إلى الأمام للحصول على شهادة الالتزام بالعبادات التي تظهر نهاية الشهر.');
+  var w=cv.width,h=cv.height,n=full?120:60;
+  burst(w*.3,h*.4,n);burst(w*.7,h*.4,n);if(!raf)raf=requestAnimationFrame(loop)}
+document.getElementById('celeClose').addEventListener('click',flushWeek);
+document.getElementById('cele').addEventListener('click',function(e){if(e.target===this)flushWeek()});
 function showStars(){
   var cd=document.getElementById('dt').value,ym=cd.slice(0,7),y=+cd.slice(0,4),mo=+cd.slice(5,7),cur=+cd.slice(8,10),dim=new Date(y,mo,0).getDate(),h='';
   function ds(n){return ym+'-'+(n<10?'0':'')+n}
-  for(var st=1;st<=dim&&st<=cur;st+=7){
-    var en=Math.min(st+6,dim),sum=0;
-    for(var d=st;d<=en;d++)sum+=Math.min(100,dayScore(ds(d)));
-    var p=Math.round(sum/(en-st+1)*10)/10,now=cur<=en;
-    h+='<div class="st'+(now?' next':'')+'">'+starSvg('sg'+st,p)+'<b>'+p+'%</b><div>'+st+'\u2013'+en+(now?' \u00b7 \u062c\u0627\u0631\u064a\u0629':'')+'</div></div>';
-  }
-  document.getElementById('stars').innerHTML='<h3>\u2b50 \u0646\u062c\u0648\u0645\u064a</h3><div class="sub">\u0646\u062c\u0645\u0629 \u0644\u0643\u0644 \u0623\u0633\u0628\u0648\u0639 \u0645\u0646 \u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631\u060c \u062a\u0645\u062a\u0644\u0626 \u0628\u0642\u062f\u0631 \u0625\u0646\u062c\u0627\u0632\u0643 \u0648\u062a\u0632\u064a\u062f \u0645\u0639 \u0643\u0644 \u0639\u0628\u0627\u062f\u0629</div><div class="starw">'+h+'</div>';
+  var wl=weeks(ym),now0=weekOf(cd);
+  if(!wl.some(function(w){return w[0]===now0[0]}))wl.push(now0);
+  wl.forEach(function(w,j){
+    if(w[0]>cd)return;
+    var p=avg(w),now=cd<=w[6];
+    h+='<div class="st'+(now?' next':'')+'">'+starSvg('sg'+j,p)+'<b>'+p+'%</b><div>'+(+w[0].slice(8))+'/'+(+w[0].slice(5,7))+' \u2013 '+(+w[6].slice(8))+'/'+(+w[6].slice(5,7))+(now?' \u00b7 \u062c\u0627\u0631\u064a\u0629':'')+'</div></div>';
+  });
+  document.getElementById('stars').innerHTML='<h3>\u2b50 \u0646\u062c\u0648\u0645\u064a</h3><div class="sub">\u0646\u062c\u0645\u0629 \u0644\u0643\u0644 \u0623\u0633\u0628\u0648\u0639 من السبت إلى الجمعة\u060c \u062a\u0645\u062a\u0644\u0626 \u0628\u0642\u062f\u0631 \u0625\u0646\u062c\u0627\u0632\u0643 \u0648\u062a\u0632\u064a\u062f \u0645\u0639 \u0643\u0644 \u0639\u0628\u0627\u062f\u0629</div><div class="starw">'+h+'</div>';
 }
 function refresh(){
   var d=document.getElementById('dt').value;
-  var ds=dayScore(d);document.getElementById('dayScore').textContent=ds;document.getElementById('fill').style.width=Math.min(100,ds)+'%';checkDone(d,ds);showStars();if(document.getElementById('finBox').classList.contains('show'))showFinal();saveAll();
+  var ds=dayScore(d);document.getElementById('dayScore').textContent=ds;document.getElementById('fill').style.width=Math.min(100,ds)+'%';checkDone(d,ds);showStars();weekCheck(d);if(document.getElementById('finBox').classList.contains('show'))showFinal();saveAll();
 }
 document.querySelectorAll('.row').forEach(function(row){
   var item=row.getAttribute('data-item');
@@ -324,7 +347,7 @@ function certInto(ym,pct,n){
   else if(pct<CERT_MIN)h='<div class="note">لم يبلغ إنجازك '+CERT_MIN+'% هذا الشهر، '+(fem?'حاولي الشهر القادم لتنالي الشهادة.<br>ثبتكِ الله 🌸':'حاول الشهر القادم لتنال الشهادة.<br>ثبتك الله 💪🏻')+'</div>';
   else{
     var T=P.c,lv=pct>=90?'ممتاز':'جيد جداً',ws='',cnt=Math.ceil(dim/7);
-    for(var i=0;i<cnt;i++){var a=i*7+1,e=Math.min(dim,a+6);ws+=starSvg('cw'+i,wkPct(ym,a,e))}
+    weeks(ym).forEach(function(w,i){ws+=starSvg('cw'+i,avg(w))});
     h='<div class="cfit" id="cfit"><div class="ccert" id="ccert" style="--g:'+T.g+';--g2:'+T.g2+';--bgc:'+T.bgc+';--c1:'+T.c1+';--c2:'+T.c2+'"><div class="in">'+['c1','c2','c3','c4'].map(function(c){return CORNER.replace('%c',c)}).join('')+
     '<div class="bsm">بسم الله الرحمن الرحيم</div><div class="aya">﴿ إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا ﴾</div>'+
     '<svg class="moon" viewBox="0 0 100 70"><path d="M62 8a28 28 0 1 0 0 54a22 22 0 1 1 0-54z" fill="'+T.g+'"/><path d="'+starD(70,28,11,4.5)+'" fill="'+T.c2+'"/><path d="M4 66h92" stroke="'+T.g+'" stroke-width="2"/></svg>'+
@@ -348,7 +371,7 @@ document.getElementById('finBtn').addEventListener('click',function(){var b=docu
 document.getElementById('dt').addEventListener('change',function(){var d=document.getElementById('dt').value;if(allAnswered(d)){if(hasNo(d))encouraged[d]=1;else celebrated[d]=1}document.querySelectorAll('.row').forEach(paint); refresh()});
 var people={mahmoud:{n:'محمود الأبرش',g:'m',c:TEAL,store:store,cel:celebrated,enc:encouraged},sidra:{n:'سدرة الأبرش',g:'f',c:PURPLE,store:SAVED.sidra,cel:{},enc:{}},ruqayya:{n:'رقية الأبرش',g:'f',c:PURPLE,store:SAVED.ruqayya,cel:{},enc:{}}},cur='mahmoud';
 function applyTheme(){var c=people[cur].c,st=document.documentElement.style;st.setProperty('--p',c.p);st.setProperty('--bg',c.bg);st.setProperty('--line',c.line);st.setProperty('--soft',c.soft);var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',c.p);document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('on',t.getAttribute('data-p')===cur)})}
-function setPerson(k){cur=k;store=people[k].store;celebrated=people[k].cel;encouraged=people[k].enc;document.getElementById('pname').textContent=people[k].n;applyTheme();document.getElementById('cele').classList.remove('show');var d=document.getElementById('dt').value;if(allAnswered(d)){if(hasNo(d))encouraged[d]=1;else celebrated[d]=1}document.querySelectorAll('.row').forEach(paint);refresh();window.scrollTo(0,0)}
+function setPerson(k){pendingWk=null;cur=k;store=people[k].store;celebrated=people[k].cel;encouraged=people[k].enc;document.getElementById('pname').textContent=people[k].n;applyTheme();document.getElementById('cele').classList.remove('show');var d=document.getElementById('dt').value;if(allAnswered(d)){if(hasNo(d))encouraged[d]=1;else celebrated[d]=1}document.querySelectorAll('.row').forEach(paint);refresh();window.scrollTo(0,0)}
 document.getElementById('tabs').addEventListener('click',function(e){var b=e.target.closest('.tab');if(b)setPerson(b.getAttribute('data-p'))});
 applyTheme();
 (function(){var d=document.getElementById('dt').value;if(allAnswered(d)){if(hasNo(d))encouraged[d]=1;else celebrated[d]=1}})();
@@ -547,6 +570,7 @@ refresh();
     var d=document.getElementById('dt').value;
     if(allAnswered(d)){if(hasNo(d))encouraged[d]=1;else celebrated[d]=1}
     document.querySelectorAll('.row').forEach(paint);
+    wkState={};
     refresh();
   }catch(e){setSync('الحفظ في هذا الجهاز فقط')}
 })();
